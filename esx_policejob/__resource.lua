@@ -12,10 +12,19 @@ server_scripts {
   'server/main.lua'
 }
 
+ui_page 'web/dist/index.html'
+
+files {
+  'web/dist/index.html',
+  'web/dist/style.css',
+  'web/dist/script.js'
+}
+
 dependencies {
   'es_extended',
   'esx_society',
-  'esx_carkey'
+  'carkey',
+  'illenium-appearance'
 }
 
 client_scripts {

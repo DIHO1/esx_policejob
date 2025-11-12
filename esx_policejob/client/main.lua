@@ -99,32 +99,43 @@ function OpenVehicleSpawnerMenu(station)
   for i=1, #Config.PoliceStations[station].Vehicles, 1 do
     local vehicle = Config.PoliceStations[station].Vehicles[i]
     if PlayerData.job.grade >= vehicle.grade then
-      table.insert(elements, {label = vehicle.label, value = vehicle.model})
+      table.insert(elements, {label = vehicle.label, model = vehicle.model})
     end
   end
-
-  ESX.UI.Menu.CloseAll()
-
-  ESX.UI.Menu.Open(
-    'default', GetCurrentResourceName(), 'vehicle_spawner',
-    {
-      title    = _U('vehicle_spawner'),
-      align    = 'top-left',
-      elements = elements
-    },
-    function(data, menu)
-      local model = data.current.value
-      ESX.TriggerServerCallback('esx_policejob:spawnVehicle', function(netId)
-        local vehicle = NetToVeh(netId)
-        TriggerEvent('esx_carkey:addKey', GetVehicleNumberPlateText(vehicle))
-        TaskWarpPedIntoVehicle(PlayerPedId(), vehicle, -1)
-      end, model, station)
-    end,
-    function(data, menu)
-      menu.close()
-    end
-  )
+  SendNUIMessage({
+    action = 'openGarage',
+    vehicles = elements,
+    station = station
+  })
+  SetNuiFocus(true, true)
 end
+
+RegisterNUICallback('spawnVehicle', function(data, cb)
+  ESX.TriggerServerCallback('esx_policejob:spawnVehicle', function(success)
+    if success then
+      -- success
+    else
+      -- failed
+    end
+  end, data.model, data.station)
+  cb('ok')
+end)
+
+RegisterNetEvent('esx_policejob:spawnVehicle')
+AddEventHandler('esx_policejob:spawnVehicle', function(model, station)
+  local vehicle = ESX.Game.SpawnVehicle(model, Config.PoliceStations[station].VehicleSpawner.Pos, Config.PoliceStations[station].VehicleSpawner.Heading, function(vehicle)
+    local plate = 'LSPD' .. math.random(100, 999)
+    SetVehicleNumberPlateText(vehicle, plate)
+    SetVehicleDirtLevel(vehicle, 0.0)
+    TriggerEvent('carkey:addKey', GetVehicleNumberPlateText(vehicle))
+    TaskWarpPedIntoVehicle(PlayerPedId(), vehicle, -1)
+  end)
+end)
+
+RegisterNUICallback('closeMenu', function(data, cb)
+  SetNuiFocus(false, false)
+  cb('ok')
+end)
 
 Citizen.CreateThread(function()
   while true do
@@ -137,24 +148,12 @@ Citizen.CreateThread(function()
           if distance < 1.5 then
             ESX.ShowHelpNotification(_U('boss_menu'))
             if IsControlJustReleased(0, 38) then
-              ESX.TriggerServerCallback('esx_society:openBossMenu', function(menu)
-                ESX.UI.Menu.Open('default', GetCurrentResourceName(), 'boss_menu', menu, function(data, menu)
-                  if data.current.value == 'promote' then
-                    ESX.TriggerServerCallback('esx_society:promote', function()
-                      ESX.UI.Menu.CloseAll()
-                    end, data.current.player)
-                  elseif data.current.value == 'fire' then
-                    ESX.TriggerServerCallback('esx_society:fire', function()
-                      ESX.UI.Menu.CloseAll()
-                    end, data.current.player)
-                  elseif data.current.value == 'hire' then
-                    ESX.TriggerServerCallback('esx_society:hire', function()
-                      ESX.UI.Menu.CloseAll()
-                    end, data.current.player)
-                  end
-                end, function(data, menu)
-                  menu.close()
-                end)
+              ESX.TriggerServerCallback('esx_society:getEmployees', function(employees)
+                SendNUIMessage({
+                  action = 'openBossMenu',
+                  employees = employees
+                })
+                SetNuiFocus(true, true)
               end, 'police')
             end
           end
@@ -164,32 +163,18 @@ Citizen.CreateThread(function()
   end
 end)
 
-function OpenCloakroomMenu()
-  ESX.UI.Menu.CloseAll()
+RegisterNUICallback('promoteEmployee', function(data, cb)
+  ESX.TriggerServerCallback('esx_society:promote', function()
+  end, data.identifier)
+  cb('ok')
+end)
 
-  ESX.UI.Menu.Open(
-    'default', GetCurrentResourceName(), 'cloakroom',
-    {
-      title    = _U('cloakroom'),
-      align    = 'top-left',
-      elements = {
-        {label = 'Civilian Clothes', value = 'civilian'},
-        {label = 'Police Uniform', value = 'police'}
-      }
-    },
-    function(data, menu)
-      if data.current.value == 'civilian' then
-        ESX.TriggerServerCallback('esx_skin:getPlayerSkin', function(skin)
-          TriggerEvent('skinchanger:loadSkin', skin)
-        end)
-      elseif data.current.value == 'police' then
-        ESX.TriggerServerCallback('esx_policejob:getPlayerUniform', function(uniform)
-          TriggerEvent('skinchanger:loadSkin', uniform)
-        end)
-      end
-    end,
-    function(data, menu)
-      menu.close()
-    end
-  )
+RegisterNUICallback('fireEmployee', function(data, cb)
+  ESX.TriggerServerCallback('esx_society:fire', function()
+  end, data.identifier)
+  cb('ok')
+end)
+
+function OpenCloakroomMenu()
+  TriggerEvent('illenium-appearance:open')
 end
